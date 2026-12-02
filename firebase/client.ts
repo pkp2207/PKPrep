@@ -1,26 +1,29 @@
-// Import the functions you need from the SDKs you need
 import { getApp, getApps, initializeApp } from "firebase/app";
-// import { getAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
 
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+// Firebase web config identifies the project to the browser; it is not a
+// secret (access is governed by Auth and Firestore rules). The defaults keep
+// the existing project working; set NEXT_PUBLIC_FIREBASE_* to point elsewhere.
 const firebaseConfig = {
-    apiKey: "AIzaSyCXOzUjQp43GJ71KwIEwUkZU8vcNulxzwo",
-    authDomain: "pkprep-36b45.firebaseapp.com",
-    projectId: "pkprep-36b45",
-    storageBucket: "pkprep-36b45.firebasestorage.app",
-    messagingSenderId: "91034030312",
-    appId: "1:91034030312:web:c4013c40822716946b795d",
-    measurementId: "G-53SD148V6W"
+  apiKey:
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ??
+    "AIzaSyCXOzUjQp43GJ71KwIEwUkZU8vcNulxzwo",
+  authDomain:
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ??
+    "pkprep-36b45.firebaseapp.com",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "pkprep-36b45",
+  storageBucket:
+    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ??
+    "pkprep-36b45.firebasestorage.app",
+  messagingSenderId:
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? "91034030312",
+  appId:
+    process.env.NEXT_PUBLIC_FIREBASE_APP_ID ??
+    "1:91034030312:web:c4013c40822716946b795d",
 };
 
-// Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-// const analytics = getAnalytics(app);
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
+// Only Auth is used in the browser. All Firestore access goes through server
+// actions with the Admin SDK, so client rules can deny everything.
 export const auth = getAuth(app);
-export const db = getFirestore(app);

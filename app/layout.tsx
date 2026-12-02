@@ -1,35 +1,46 @@
-import type { Metadata } from "next";
-import { Mona_Sans } from "next/font/google";
-import "./globals.css";
-import React from "react"
-import { Toaster } from "sonner";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import type { ReactNode } from "react";
 
-const monaSans = Mona_Sans({
+import { Providers } from "@/components/Providers";
+import { Toaster } from "@/components/ui/sonner";
+
+import "./globals.css";
+
+// Self-hosted (SIL Open Font License, see app/fonts/OFL.txt) so builds need no
+// network access to Google Fonts.
+const monaSans = localFont({
+  src: "./fonts/mona-sans-latin-variable.woff2",
   variable: "--font-mona-sans",
-  subsets: ["latin"],
+  weight: "200 900",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "PKPrep",
-  description: "An AI-powered platform for preparing for interviews.",
-  icons: {
-    icon: "/favicon.png",
+  title: {
+    default: "PKPrep",
+    template: "%s · PKPrep",
   },
+  description:
+    "Practise job interviews with an AI voice interviewer and get scored, specific feedback.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0f1a" },
+  ],
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      
-      <body
-        className={`${monaSans.className} antialiased pattern`}
-      >
-        {children}
-        <Toaster />
+    // next-themes sets the theme class before hydration.
+    <html lang="en" className={monaSans.variable} suppressHydrationWarning>
+      <body>
+        <Providers>
+          {children}
+          <Toaster richColors closeButton />
+        </Providers>
       </body>
     </html>
   );

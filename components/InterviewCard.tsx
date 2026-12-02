@@ -1,54 +1,81 @@
-import React from 'react'
-import dayjs from 'dayjs'
-import Image from 'next/image';
-import { getRandomInterviewCover } from '@/lib/utils';
-import { Button } from './ui/button';
-import Link from 'next/link';
-import DisplayTechIcons from './DisplayTechIcons';
-import { getFeedbackByInterviewId } from '@/lib/actions/general.action';
+import dayjs from "dayjs";
+import { CalendarDays, Star } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 
-const InterviewCard = async ({ id, userId, role, type, techstack, createdAt }: InterviewCardProps) => {
-    const feedback = userId && id ? await getFeedbackByInterviewId({interviewId: id, userId}) : null;
-    const normalizedType = /mix/gi.test(type) ? "Mixed" : type;
-    const formattedDate = dayjs(feedback?.createdAt || createdAt || Date.now()).format('MMM D, YYYY');
-    return (
-        <div className='card-border w-[360-px] max-sm:w-full min-h-96'>
-            <div className='card-interview'>
-                <div>
-                    <div className='absolute top-0 right-0 w-fit px-4 py-2 rounded-bl-lg bg-light-600'>
-                        <p className='badge-text'>{normalizedType}</p>
-                    </div>
-                    <Image src={getRandomInterviewCover()} alt='cover image' width={90} height={90} className='rounded-full object-fit size-[90px]' />
-                    <h3 className='mt-5 capitalize'>
-                        {role} Interview
-                    </h3>
-                    <div className='flex flex-row gap-5 mt-3'>
-                        <div className='flex flex-row gap-2'>
-                            <Image src='/calendar.svg' alt='calendar' width={22} height={22} />
-                            <p>{formattedDate}</p>
-                        </div>
-                        <div className='flex flex-row gap-2 items-center'>
-                            <Image src='/star.svg' alt='star' width={22} height={22} />
-                            <p>{feedback?.totalScore || '---'}/100</p>
-                        </div>
+import { RemoveInterviewButton } from "@/components/RemoveInterviewButton";
+import { TechIcons } from "@/components/TechIcons";
+import { Button } from "@/components/ui/button";
+import { coverForId } from "@/lib/tech";
+import type { Feedback, Interview } from "@/lib/types";
 
-                    </div>
-                    <p className='line-clamp-2 mt-5'>
-                        {feedback?.finalAssessment || 'No feedback yet'}
-                    </p>
-                </div>
-                <div className='flex flex-row justify-between'>
-                    <DisplayTechIcons techStack={techstack} />
-                    <Button className='btn-primary'>
-                        <Link href={feedback ? `/interview/${id}/feedback` : `/interview/${id}`}>
-                            {feedback ? `Check feedback` : `View Interview`}
-                        </Link>
-                    </Button>
-                </div>
-            </div>
+export default function InterviewCard({
+  interview,
+  feedback,
+  canRemove = false,
+}: {
+  interview: Interview;
+  /** The signed-in user's latest attempt, if any. */
+  feedback?: Feedback;
+  canRemove?: boolean;
+}) {
+  const { id, role, level, type, techstack, questions, createdAt } = interview;
+  const typeLabel = /mix/i.test(type) ? "Mixed" : type;
+  const date = dayjs(feedback?.createdAt ?? createdAt).format("MMM D, YYYY");
 
+  return (
+    <article className="surface flex flex-col gap-5 p-5">
+      <div className="flex items-start justify-between gap-3">
+        <Image
+          src={interview.coverImage ?? coverForId(id)}
+          alt=""
+          width={48}
+          height={48}
+          className="size-12 rounded-full object-cover"
+        />
+        <div className="flex items-center gap-1">
+          <span className="badge capitalize">{typeLabel}</span>
+          {canRemove && <RemoveInterviewButton interviewId={id} role={role} />}
         </div>
-    )
-}
+      </div>
 
-export default InterviewCard
+      <div className="flex flex-col gap-2">
+        <h3 className="text-lg capitalize">{role} interview</h3>
+        <p className="text-sm text-muted-foreground">
+          <span className="capitalize">{level}</span> · {questions?.length ?? 0} questions
+        </p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <CalendarDays className="size-4" aria-hidden />
+            {feedback ? "Taken" : "Created"} {date}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Star className="size-4" aria-hidden />
+            {feedback ? `${feedback.totalScore}/100` : "Not taken yet"}
+          </span>
+        </div>
+      </div>
+
+      <p className="line-clamp-3 text-sm text-muted-foreground">
+        {feedback?.finalAssessment ??
+          "Take this interview to get a score and specific feedback on your answers."}
+      </p>
+
+      <div className="mt-auto flex items-center justify-between gap-3">
+        <TechIcons techStack={techstack ?? []} />
+        <div className="flex gap-2">
+          {feedback && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/interview/${id}`}>Retake</Link>
+            </Button>
+          )}
+          <Button asChild size="sm">
+            <Link href={feedback ? `/interview/${id}/feedback` : `/interview/${id}`}>
+              {feedback ? "View feedback" : "Start"}
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </article>
+  );
+}

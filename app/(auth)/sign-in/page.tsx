@@ -1,10 +1,9 @@
-import AuthForm from '@/components/AuthForm'
-import React from 'react'
+import type { Metadata } from "next";
 
-const page = () => {
-  return (
-    <AuthForm type="sign-in" />
-  )
+import AuthForm from "@/components/AuthForm";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default function SignInPage() {
+  return <AuthForm type="sign-in" />;
 }
-
-export default page

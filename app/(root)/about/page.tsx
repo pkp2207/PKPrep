@@ -1,49 +1,69 @@
-import React from 'react';
+import type { Metadata } from "next";
 
-const AboutPage = () => {
-    return (
-        <div className="max-w-4xl mx-auto px-6 py-12 text-gray-800">
-            <h1 className="text-4xl font-bold text-gray-500 text-center mb-6">About PKPrep</h1>
-            <p className="text-lg text-center mb-8">
-                PKPrep is an AI-powered platform designed to elevate your job interview preparation. With Vapi AI voice agents, you can enhance your confidence and sharpen your interview skills through immersive practice sessions.
-            </p>
+export const metadata: Metadata = { title: "About" };
 
-            <div className="space-y-6">
-                <section>
-                    <h2 className="text-2xl text-gray-500 font-semibold mb-2">🚀 Our Mission</h2>
-                    <p>
-                        Our goal is to redefine how job seekers prepare for interviews by integrating advanced AI technology. PKPrep offers real-time AI-driven feedback and interactive voice-based simulations to ensure you&apos;re fully prepared to ace your interviews.
-                    </p>
-                </section>
+const STEPS = [
+  {
+    title: "Describe the job",
+    body: "Pick a role, level and tech stack, or paste a job posting. PKPrep writes questions tailored to it.",
+  },
+  {
+    title: "Answer out loud",
+    body: "A voice interviewer asks the questions, listens, and follows up, like a real screening call.",
+  },
+  {
+    title: "Get specific feedback",
+    body: "Your answers are scored across five skills, with strengths, gaps and a full transcript to review.",
+  },
+  {
+    title: "Track your progress",
+    body: "Retake interviews and watch your scores change across attempts on the dashboard.",
+  },
+];
 
-                <section>
-                    <h2 className="text-2xl text-gray-500 font-semibold mb-2">⚙️ Technology Stack</h2>
-                    <p>
-                        PKPrep is built using cutting-edge technologies to deliver a seamless experience:
-                    </p>
-                    <ul className="list-disc pl-6 mt-2 space-y-1">
-                        <li>Next.js for both frontend and backend functionality</li>
-                        <li>Firebase for secure authentication and real-time data storage</li>
-                        <li>Tailwind CSS for a sleek, responsive user interface</li>
-                        <li>Vapi AI for dynamic voice-based mock interviews</li>
-                        <li>Google Gemini for intelligent, AI-powered feedback</li>
-                    </ul>
-                </section>
+const STACK = [
+  ["Next.js", "App Router, server components and server actions"],
+  ["Firebase", "Authentication and Firestore, accessed only from the server"],
+  ["Vapi", "Real-time voice conversations"],
+  ["Google Gemini", "Question writing and interview assessment"],
+  ["Tailwind CSS", "Responsive light and dark interface"],
+];
 
-                <section>
-                    <h2 className="text-2xl text-gray-500 font-semibold mb-2">🔍 Key Features</h2>
-                    <ul className="list-disc pl-6 mt-2 space-y-1">
-                        <li>AI-powered interview simulations</li>
-                        <li>Real-time feedback from AI voice agents</li>
-                        <li>Comprehensive performance tracking dashboard</li>
-                        <li>Seamless authentication via Firebase</li>
-                        <li>Modern UI/UX with full responsiveness</li>
-                    </ul>
-                </section>
+export default function AboutPage() {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-10">
+      <header className="flex flex-col gap-3">
+        <h1>About PKPrep</h1>
+        <p className="text-lg text-muted-foreground">
+          PKPrep is a practice room for job interviews. It turns a job description
+          into a spoken mock interview and tells you, honestly, how it went.
+        </p>
+      </header>
 
+      <section aria-labelledby="how-heading" className="flex flex-col gap-4">
+        <h2 id="how-heading">How it works</h2>
+        <ol className="grid gap-4 sm:grid-cols-2">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="surface flex flex-col gap-2 p-5">
+              <span className="eyebrow">Step {index + 1}</span>
+              <h3>{step.title}</h3>
+              <p className="text-sm text-muted-foreground">{step.body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby="stack-heading" className="flex flex-col gap-4">
+        <h2 id="stack-heading">Built with</h2>
+        <dl className="surface divide-y">
+          {STACK.map(([name, description]) => (
+            <div key={name} className="flex flex-col gap-1 p-4 sm:flex-row sm:gap-6">
+              <dt className="font-medium sm:w-40 sm:shrink-0">{name}</dt>
+              <dd className="text-sm text-muted-foreground">{description}</dd>
             </div>
-        </div>
-    );
-};
-
-export default AboutPage;
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
+}
