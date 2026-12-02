@@ -1,5 +1,4 @@
-import { CreateAssistantDTO } from "@vapi-ai/web/dist/api";
-import { z } from "zod";
+import type { CreateAssistantDTO } from "@vapi-ai/web/dist/api";
 
 export const mappings = {
   "react.js": "react",
@@ -154,40 +153,6 @@ End the conversation on a polite and positive note.
   },
 };
 
-export const feedbackSchema = z.object({
-  totalScore: z.number(),
-  categoryScores: z.tuple([
-    z.object({
-      name: z.literal("Communication Skills"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-    z.object({
-      name: z.literal("Technical Knowledge"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-    z.object({
-      name: z.literal("Problem Solving"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-    z.object({
-      name: z.literal("Cultural Fit"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-    z.object({
-      name: z.literal("Confidence and Clarity"),
-      score: z.number(),
-      comment: z.string(),
-    }),
-  ]),
-  strengths: z.array(z.string()),
-  areasForImprovement: z.array(z.string()),
-  finalAssessment: z.string(),
-});
-
 export const interviewCovers = [
   "/adobe.png",
   "/amazon.png",
@@ -201,39 +166,4 @@ export const interviewCovers = [
   "/telegram.png",
   "/tiktok.png",
   "/yahoo.png",
-];
-export const dummyInterviews: Interview[] = [
-  {
-    id: "1",
-    userId: "user1",
-    role: "Frontend Developer",
-    type: "Technical",
-    techstack: ["React", "TypeScript", "Next.js", "Tailwind CSS"],
-    level: "Junior",
-    questions: ["What is React?"],
-    finalized: false,
-    createdAt: "2024-03-15T10:00:00Z",
-  },
-  {
-    id: "2",
-    userId: "user2",
-    role: "Backend Developer",
-    type: "Mixed",
-    techstack: ["Node.js", "Express", "MongoDB", "AWS"],
-    level: "Mid",
-    questions: ["Explain event loop in Node.js"],
-    finalized: true,
-    createdAt: "2024-03-16T11:00:00Z",
-  },
-  {
-    id: "3",
-    userId: "user3",
-    role: "Data Scientist",
-    type: "Technical",
-    techstack: ["Python", "Pandas", "NumPy", "Scikit-Learn"],
-    level: "Senior",
-    questions: ["What is overfitting in machine learning?"],
-    finalized: false,
-    createdAt: "2024-03-17T12:00:00Z",
-  },
 ];

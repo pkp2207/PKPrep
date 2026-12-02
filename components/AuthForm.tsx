@@ -1,166 +1,148 @@
 "use client";
-import React from "react";
-import { z } from "zod";
-import Link from "next/link";
-import Image from "next/image";
-import { toast } from "sonner";
-import { auth } from "@/firebase/client";
-import { useForm } from "react-hook-form";
-import { useRouter } from "next/navigation";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   createUserWithEmailAndPassword,
+  inMemoryPersistence,
+  setPersistence,
   signInWithEmailAndPassword,
 } from "firebase/auth";
+import { LoaderCircle } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import type { z } from "zod";
 
-import { Form } from "@/components/ui/form";
+import FormField from "@/components/FormField";
 import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { auth } from "@/firebase/client";
+import { signIn } from "@/lib/actions/auth.action";
+import type { FormType } from "@/lib/types";
+import { authFormSchema, MIN_PASSWORD_LENGTH } from "@/lib/validation";
 
-import { signIn, signUp } from "@/lib/actions/auth.action";
-import FormField from "./FormField";
-
-const authFormSchema = (type: FormType) => {
-  return z.object({
-    name: type === "sign-up" ? z.string().min(3) : z.string().optional(),
-    email: z.string().email(),
-    password: z.string().min(3),
-  });
+const FIREBASE_ERRORS: Record<string, string> = {
+  "auth/invalid-credential": "Incorrect email or password.",
+  "auth/user-not-found": "Incorrect email or password.",
+  "auth/wrong-password": "Incorrect email or password.",
+  "auth/email-already-in-use":
+    "An account with this email already exists. Sign in instead.",
+  "auth/weak-password": `Choose a stronger password (at least ${MIN_PASSWORD_LENGTH} characters).`,
+  "auth/too-many-requests": "Too many attempts. Wait a few minutes and try again.",
+  "auth/network-request-failed": "Network problem. Check your connection and try again.",
 };
 
-const AuthForm = ({ type }: { type: FormType }) => {
-  const router = useRouter();
+function errorMessage(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code ?? "";
+  return FIREBASE_ERRORS[code] ?? "Something went wrong. Please try again.";
+}
 
-  const formSchema = authFormSchema(type);
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      name: "",
-      email: "",
-      password: "",
-    },
+export default function AuthForm({ type }: { type: FormType }) {
+  const router = useRouter();
+  const isSignIn = type === "sign-in";
+
+  const schema = authFormSchema(type);
+  type Values = z.infer<typeof schema>;
+
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: "", email: "", password: "" },
   });
 
-  const onSubmit = async (data: z.infer<typeof formSchema>) => {
+  const onSubmit = async ({ name, email, password }: Values) => {
     try {
-      if (type === "sign-up") {
-        const { name, email, password } = data;
+      // The httpOnly session cookie is the session; do not also persist the
+      // Firebase client login in the browser.
+      await setPersistence(auth, inMemoryPersistence);
 
-        const userCredential = await createUserWithEmailAndPassword(
-          auth,
-          email,
-          password
-        );
+      const credential = isSignIn
+        ? await signInWithEmailAndPassword(auth, email, password)
+        : await createUserWithEmailAndPassword(auth, email, password);
 
-        const result = await signUp({
-          uid: userCredential.user.uid,
-          name: name!,
-          email,
-          password,
-        });
+      const idToken = await credential.user.getIdToken();
+      const result = await signIn({ idToken, name: isSignIn ? undefined : name });
 
-        if (!result.success) {
-          toast.error(result.message);
-          return;
-        }
-
-        toast.success("Account created successfully. Please sign in.");
-        router.push("/sign-in");
-      } else {
-        const { email, password } = data;
-
-        const userCredential = await signInWithEmailAndPassword(
-          auth,
-          email,
-          password
-        );
-
-        const idToken = await userCredential.user.getIdToken();
-        if (!idToken) {
-          toast.error("Sign in Failed. Please try again.");
-          return;
-        }
-
-        await signIn({
-          email,
-          idToken,
-        });
-
-        toast.success("Signed in successfully.");
-        router.push("/");
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
       }
+
+      toast.success(isSignIn ? "Welcome back." : "Account created. Welcome!");
+      router.push("/");
+      router.refresh();
     } catch (error) {
-      console.log(error);
-
-      if (error instanceof Error && error.message.includes('auth/invalid-credential')) {
-        toast.error('Invalid credentials');
-      } else {
-        toast.error(`There was an error: ${error}`);
-      }
+      toast.error(errorMessage(error));
     }
   };
 
-  const isSignIn = type === "sign-in";
+  const submitting = form.formState.isSubmitting;
 
   return (
-    <div className="card-border lg:min-w-[566px]">
-      <div className="flex flex-col gap-6 card py-14 px-10">
-        <div className="flex flex-row gap-2 items-center justify-center">
-          <Image src="/logo-final.png" alt="logo" height={60} width={60} />
-          <h2 className="text-primary-100">PKPrep</h2>
-        </div>
-
-
-        <h3>Practice job interviews with AI</h3>
-
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="w-full space-y-6 mt-4 form"
-          >
-            {!isSignIn && (
-              <FormField
-                control={form.control}
-                name="name"
-                label="Name"
-                placeholder="Your Name"
-                type="text"
-              />
-            )}
-
-            <FormField
-              control={form.control}
-              name="email"
-              label="Email"
-              placeholder="Your email address"
-              type="email"
-            />
-
-            <FormField
-              control={form.control}
-              name="password"
-              label="Password"
-              placeholder="Enter your password"
-              type="password"
-            />
-
-            <Button className="btn" type="submit">
-              {isSignIn ? "Sign In" : "Create an Account"}
-            </Button>
-          </form>
-        </Form>
-
-        <p className="text-center">
-          {isSignIn ? "No account yet?" : "Have an account already?"}
-          <Link
-            href={!isSignIn ? "/sign-in" : "/sign-up"}
-            className="font-bold text-user-primary ml-1"
-          >
-            {!isSignIn ? "Sign In" : "Sign Up"}
-          </Link>
+    <div className="surface w-full max-w-md p-8 sm:p-10">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <Image src="/logo-final.png" alt="" height={56} width={56} priority />
+        <h1 className="text-2xl">
+          {isSignIn ? "Sign in to PKPrep" : "Create your PKPrep account"}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Practise job interviews with an AI interviewer and get specific feedback.
         </p>
       </div>
+
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="mt-8 space-y-5"
+          noValidate
+        >
+          {!isSignIn && (
+            <FormField
+              control={form.control}
+              name="name"
+              label="Name"
+              placeholder="Your name"
+              autoComplete="name"
+            />
+          )}
+
+          <FormField
+            control={form.control}
+            name="email"
+            label="Email"
+            placeholder="you@example.com"
+            type="email"
+            autoComplete="email"
+          />
+
+          <FormField
+            control={form.control}
+            name="password"
+            label="Password"
+            placeholder={
+              isSignIn ? "Your password" : `At least ${MIN_PASSWORD_LENGTH} characters`
+            }
+            type="password"
+            autoComplete={isSignIn ? "current-password" : "new-password"}
+          />
+
+          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+            {submitting && <LoaderCircle className="animate-spin" aria-hidden />}
+            {isSignIn ? "Sign in" : "Create account"}
+          </Button>
+        </form>
+      </Form>
+
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        {isSignIn ? "No account yet?" : "Already have an account?"}{" "}
+        <Link
+          href={isSignIn ? "/sign-up" : "/sign-in"}
+          className="font-semibold text-primary underline-offset-4 hover:underline"
+        >
+          {isSignIn ? "Sign up" : "Sign in"}
+        </Link>
+      </p>
     </div>
   );
-};
-
-export default AuthForm;
+}

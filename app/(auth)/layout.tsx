@@ -1,15 +1,14 @@
-import React, { ReactNode } from 'react'
-import { isAuthenticated } from '@/lib/actions/auth.action'
-import { redirect } from 'next/navigation'
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 
-const AuthLayout = async ({children}:{children: ReactNode}) => {
-      const isUserAuthenticated = await isAuthenticated();
-      if(isUserAuthenticated) { redirect('/'); }
+import { getCurrentUser } from "@/lib/auth/session";
+
+export default async function AuthLayout({ children }: { children: ReactNode }) {
+  if (await getCurrentUser()) redirect("/");
+
   return (
-    <div className='auth-layout'>
+    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       {children}
-    </div>
-  )
+    </main>
+  );
 }
-
-export default AuthLayout
