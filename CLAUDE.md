@@ -12,6 +12,7 @@ npm run typecheck    # tsc --noEmit  (must be clean)
 npm run lint         # eslint        (must be clean)
 npm test             # unit tests, mocked, no network or .env
 NEXT_DIST_DIR=.next-build npm run build   # verification build; needs no credentials
+npm run test:e2e     # Playwright + axe, builds into .next-e2e, port 3100, no credentials; run it with the sandbox lifted
 ```
 
 Before calling work done: typecheck, lint, `npm test`, and for route, auth or config changes
@@ -28,6 +29,8 @@ also the verification build. Never build into `.next` while a dev server may be 
   no credentials. `firebase/client.ts` is browser Auth only; the browser never touches Firestore.
 - Collections: `users`, `interviews`, `feedback` (one document per attempt, with transcript).
 - `app/api/vapi/generate` is called by the Vapi workflow and requires `VAPI_WEBHOOK_SECRET`.
+- `proxy.ts` (Next 16's replacement for middleware) sets a per-request nonce and the CSP built by `lib/csp.ts`. It is report-only unless `CSP_ENFORCE=true`. `app/layout.tsx` reads the `x-nonce` header for the theme script, so pages must stay dynamic.
+- Rate limits: `lib/rate-limit-store.ts` is a Firestore-backed sliding window (`rateLimits` collection, hashed doc ids, TTL on `expiresAt`) that fails open to the in-memory `lib/rate-limit.ts`.
 
 ## Conventions
 
@@ -53,6 +56,11 @@ also the verification build. Never build into `.next` while a dev server may be 
 - npm needs `--cache "$TMPDIR/npm-cache"` inside the sandbox.
 - Voice calls and Firebase flows cannot be exercised without credentials and a browser, so
   changes to `components/Agent.tsx` or auth need a manual check by the user.
+- Chromium cannot launch inside the sandbox (killed immediately), so `npm run test:e2e` must run
+  with the sandbox lifted. The e2e web server overrides every credential variable with a
+  placeholder; keep it that way, and delete `.next-e2e`, `playwright-report` and `test-results` afterwards.
+- Agent worktrees live in `.claude/worktrees`; ESLint and tsc exclude `.claude`.
+- Paths matching `*password*`, `*secret*`, `.env*` are denied to the sandbox, so files with those names (for example a forgot-password page) cannot be created by Claude.
 
 ## Git
 
@@ -62,5 +70,5 @@ also the verification build. Never build into `.next` while a dev server may be 
 
 ## Not done yet
 
-Content-Security-Policy, Firestore-backed rate limiting, password reset and email verification,
-end-to-end browser tests, deleting an account.
+Enforcing the CSP (`CSP_ENFORCE=true`, after a manual browser check), password reset and email
+verification, signed-in end-to-end tests, deleting an account.

@@ -48,6 +48,7 @@ Open http://localhost:3000.
 | `NEXT_PUBLIC_VAPI_WEB_TOKEN` | For voice | Vapi public key used in the browser. Without it, interviews cannot be taken. |
 | `NEXT_PUBLIC_VAPI_WORKFLOW_ID` or `NEXT_PUBLIC_VAPI_ASSISTANT_ID` | No | Enables "set it up by voice" on the new-interview page. |
 | `VAPI_WEBHOOK_SECRET` | With voice setup | Shared secret that the Vapi workflow must send to `/api/vapi/generate`. |
+| `CSP_ENFORCE` | No | `true` to enforce the Content-Security-Policy. Anything else sends it report-only (see Security notes). |
 | `NEXT_PUBLIC_FIREBASE_*` | No | Override the Firebase web config in `firebase/client.ts` to use a different project. |
 
 ### Firebase setup
@@ -56,6 +57,7 @@ Open http://localhost:3000.
 2. Create a Firestore database. The app uses three collections: `users`, `interviews` and `feedback`.
 3. The dashboard runs two queries on `interviews` that need composite indexes. The first time each query runs, the server log prints a Firebase console link that creates the index.
 4. The browser never reads or writes Firestore directly, so client access can be denied entirely. `firestore.rules` contains those rules; deploy them with `firebase deploy --only firestore:rules`.
+5. Rate limits are stored in a `rateLimits` collection. Add a Firestore TTL policy so old entries are deleted: collection group `rateLimits`, timestamp field `expiresAt` (console: Firestore > TTL > Add policy, or `gcloud firestore fields ttls update expiresAt --collection-group=rateLimits --enable-ttl --project=<PROJECT_ID>`). Deletion can lag by about a day, which is harmless because the limiter ignores entries outside its window. No extra index is needed.
 
 ### Voice setup (optional)
 
@@ -75,6 +77,7 @@ The endpoint returns 503 until `VAPI_WEBHOOK_SECRET` is set and 401 for a missin
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm test` | Unit tests (mocked; no network or credentials needed) |
+| `npm run test:e2e` | Playwright + axe smoke tests. Builds into `.next-e2e`, serves on port 3100, needs no credentials. First run: `npx playwright install chromium` |
 
 To build while a dev server is running, use a separate output folder so the dev server's files are not overwritten: `NEXT_DIST_DIR=.next-build npm run build`.
 
@@ -83,6 +86,7 @@ To build while a dev server is running, use a separate output folder so the dev 
 ```
 app/                    Routes: (auth) sign-in and sign-up, (root) dashboard, interview, feedback, about
 app/api/vapi/generate   Secret-protected endpoint for the Vapi voice workflow
+proxy.ts                Per-request nonce and Content-Security-Policy (policy in lib/csp.ts)
 components/             UI components (Agent is the voice session)
 firebase/               Admin SDK (server only) and web client (auth only)
 lib/actions/            Server actions: the only entry points the browser can call
@@ -90,16 +94,16 @@ lib/auth/               Session cookie handling
 lib/data/               Firestore reads (server only)
 lib/ai/                 Gemini prompts for questions and feedback
 lib/                    Validation schemas, scoring, stats, rate limiting, helpers
-tests/                  Vitest unit tests
+tests/                  Vitest unit tests; tests/e2e holds the Playwright specs
 ```
 
 ## Security notes
 
 - Sessions are httpOnly Firebase session cookies. Signing out revokes the user's refresh tokens, which ends their sessions on every device.
 - Server actions take the user from the session, never from their arguments, and validate all input with zod.
-- Model calls are rate limited per user. The limiter is in memory per server instance, so on serverless hosting it slows abuse down but is not a hard quota.
+- Model calls are rate limited per user. Limits are shared across server instances through Firestore (`lib/rate-limit-store.ts`). If Firestore is unreachable, the check falls back to an in-memory limiter per instance, so an outage never blocks users.
 - Text typed or spoken by users is passed to the model as delimited data, and the total score is computed by the server rather than taken from the model.
-- There is no Content-Security-Policy header yet.
+- A nonce-based Content-Security-Policy is built per request in `proxy.ts`. It is **report-only by default**, so a mistake cannot silently break Firebase sign-in or voice calls: violations only appear in the browser console. Check `/sign-in`, the dashboard and a live interview call for violations, then set `CSP_ENFORCE=true`. Every page must stay dynamically rendered for nonces to work. When you add a third-party script, image, API or iframe host, add it to `lib/csp.ts` and its test.
 
 ## License
 
