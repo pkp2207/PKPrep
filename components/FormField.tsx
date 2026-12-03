@@ -2,10 +2,11 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
-import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
+import type { Control, FieldValues, Path } from "react-hook-form";
 
 import {
   FormControl,
+  FormField as FieldProvider,
   FormItem,
   FormLabel,
   FormMessage,
@@ -33,7 +34,7 @@ export default function FormField<T extends FieldValues>({
   const isPassword = type === "password";
 
   return (
-    <Controller
+    <FieldProvider
       name={name}
       control={control}
       render={({ field }) => (

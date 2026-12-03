@@ -59,8 +59,7 @@ test.describe("sign-in page", () => {
     expect(firebaseRequests).toEqual([]);
   });
 
-  // FINDING: validation messages never render. See the note on the sign-up equivalent below.
-  test.fixme("empty submit shows required messages", async ({ page }) => {
+  test("empty submit shows required messages", async ({ page }) => {
     await gotoHydrated(page, "/sign-in");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
@@ -117,16 +116,7 @@ test.describe("sign-up page", () => {
     expect(firebaseRequests).toEqual([]);
   });
 
-  // FINDING (app bug, not fixed here): the zod messages never render, so a failed submit looks
-  // like nothing happened (WCAG 3.3.1 Error Identification, A; also aria-invalid stays "false").
-  // components/FormField.tsx (line 36) wraps the field in react-hook-form's `Controller`, but
-  // the shadcn helpers it renders (`FormLabel`, `FormControl`, `FormMessage` in
-  // components/ui/form.tsx, `useFormField` at line 45) read the field name from
-  // `FormFieldContext`, which only the shadcn `FormField` wrapper (ui/form.tsx line 32) sets.
-  // Without it the name is undefined, `getFieldState(undefined)` has no error and
-  // `FormMessage` returns null. Fix: use ui/form's `FormField` instead of `Controller` (or
-  // wrap the `Controller` in `FormFieldContext.Provider`), then remove `test.fixme` below.
-  test.fixme("empty submit shows zod messages", async ({ page }) => {
+  test("empty submit shows zod messages", async ({ page }) => {
     await gotoHydrated(page, "/sign-up");
     await page.getByRole("button", { name: "Create account" }).click();
 
@@ -135,7 +125,7 @@ test.describe("sign-up page", () => {
     await expect(page.getByText("Use at least 8 characters")).toBeVisible();
   });
 
-  test.fixme("short password shows its message and nothing else", async ({ page }) => {
+  test("short password shows its message and nothing else", async ({ page }) => {
     await gotoHydrated(page, "/sign-up");
     await page.getByLabel("Name").fill("Test User");
     await page.getByLabel("Email").fill("test@example.com");
