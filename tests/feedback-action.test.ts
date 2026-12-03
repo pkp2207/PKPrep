@@ -4,7 +4,11 @@ const getCurrentUser = vi.fn();
 const getInterviewById = vi.fn();
 const generateFeedback = vi.fn();
 const add = vi.fn();
+const rateLimitCheck = vi.fn();
 
+vi.mock("@/lib/rate-limit-store", () => ({
+  createDistributedRateLimiter: () => ({ check: rateLimitCheck }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentUser }));
 vi.mock("@/lib/data/interviews", () => ({ getInterviewById }));
@@ -42,6 +46,7 @@ describe("createFeedbackAction", () => {
       finalAssessment: "Fine.",
     });
     add.mockReset().mockResolvedValue({ id: "feedback-1" });
+    rateLimitCheck.mockReset().mockResolvedValue({ ok: true, retryAfterMs: 0 });
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -95,6 +100,31 @@ describe("createFeedbackAction", () => {
 
     expect(result).toEqual({ ok: false, error: "Interview not found." });
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it("rate limits by the session user id and skips the model call when blocked", async () => {
+    rateLimitCheck.mockResolvedValue({ ok: false, retryAfterMs: 1000 });
+
+    const result = await run({
+      interviewId: "interview-1",
+      transcript,
+      userId: "someone-else",
+    });
+
+    expect(rateLimitCheck).toHaveBeenCalledWith("session-user");
+    expect(result).toEqual({
+      ok: false,
+      error: "You have requested a lot of feedback recently. Try again later.",
+    });
+    expect(generateFeedback).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("does not spend a rate limit slot on invalid requests", async () => {
+    await run({ interviewId: "", transcript });
+    await run({ interviewId: "interview-1", transcript: [{ role: "assistant", content: "Hi" }] });
+
+    expect(rateLimitCheck).not.toHaveBeenCalled();
   });
 
   it("returns a generic message when the model call fails", async () => {

@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 
 import { adminDb } from "@/firebase/admin";
 import { createInterview } from "@/lib/interviews/create";
-import { createRateLimiter } from "@/lib/rate-limit";
+import { createDistributedRateLimiter } from "@/lib/rate-limit-store";
 import { vapiGenerateSchema } from "@/lib/validation";
 
 /**
@@ -15,7 +15,12 @@ import { vapiGenerateSchema } from "@/lib/validation";
  * `X-Vapi-Secret: <secret>` or `Authorization: Bearer <secret>`.
  */
 
-const limiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
+// 10 interviews per user per hour (shared through Firestore).
+const limiter = createDistributedRateLimiter({
+  name: "vapi-generate",
+  limit: 10,
+  windowMs: 60 * 60 * 1000,
+});
 
 function secretsMatch(provided: string, expected: string): boolean {
   const a = Buffer.from(provided);
@@ -64,7 +69,7 @@ export async function POST(request: Request) {
       return json({ success: false, message: "Unknown user." }, 400);
     }
 
-    if (!limiter.check(userId).ok) {
+    if (!(await limiter.check(userId)).ok) {
       return json({ success: false, message: "Too many requests." }, 429);
     }
 

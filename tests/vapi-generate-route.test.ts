@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createInterview = vi.fn();
 const userExists = vi.fn();
+const rateLimitCheck = vi.fn();
 
+vi.mock("@/lib/rate-limit-store", () => ({
+  createDistributedRateLimiter: () => ({ check: rateLimitCheck }),
+}));
 vi.mock("@/lib/interviews/create", () => ({ createInterview }));
 vi.mock("@/firebase/admin", () => ({
   adminDb: () => ({
@@ -38,6 +42,7 @@ describe("POST /api/vapi/generate", () => {
     vi.resetModules();
     createInterview.mockReset().mockResolvedValue("interview-1");
     userExists.mockReset().mockReturnValue(true);
+    rateLimitCheck.mockReset().mockResolvedValue({ ok: true, retryAfterMs: 0 });
     vi.stubEnv("VAPI_WEBHOOK_SECRET", SECRET);
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -106,6 +111,24 @@ describe("POST /api/vapi/generate", () => {
 
     expect(response.status).toBe(400);
     expect(createInterview).not.toHaveBeenCalled();
+  });
+
+  it("answers 429 when the user is over the limit and creates nothing", async () => {
+    rateLimitCheck.mockResolvedValue({ ok: false, retryAfterMs: 5000 });
+
+    const response = await post(validBody, { "x-vapi-secret": SECRET });
+
+    expect(response.status).toBe(429);
+    expect(rateLimitCheck).toHaveBeenCalledWith("user-1");
+    expect(createInterview).not.toHaveBeenCalled();
+  });
+
+  it("only rate limits after the secret and user checks pass", async () => {
+    await post(validBody);
+    userExists.mockReturnValue(false);
+    await post(validBody, { "x-vapi-secret": SECRET });
+
+    expect(rateLimitCheck).not.toHaveBeenCalled();
   });
 
   it("returns a generic error when generation fails", async () => {

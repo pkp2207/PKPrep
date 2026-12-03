@@ -7,7 +7,7 @@ import { z } from "zod";
 import { adminDb } from "@/firebase/admin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createInterview } from "@/lib/interviews/create";
-import { createRateLimiter } from "@/lib/rate-limit";
+import { createDistributedRateLimiter } from "@/lib/rate-limit-store";
 import type {
   ActionResult,
   InterviewFormField,
@@ -24,8 +24,12 @@ const FIELDS: InterviewFormField[] = [
   "jobDescription",
 ];
 
-// 10 generated interviews per user per hour (per server instance).
-const createLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
+// 10 generated interviews per user per hour (shared through Firestore).
+const createLimiter = createDistributedRateLimiter({
+  name: "interview-create",
+  limit: 10,
+  windowMs: 60 * 60 * 1000,
+});
 
 export async function createInterviewAction(
   _previous: InterviewFormState,
@@ -55,7 +59,7 @@ export async function createInterviewAction(
     return { fieldErrors, values };
   }
 
-  if (!createLimiter.check(user.id).ok) {
+  if (!(await createLimiter.check(user.id)).ok) {
     return {
       error: "You have created a lot of interviews recently. Try again later.",
       values,

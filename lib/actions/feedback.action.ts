@@ -7,12 +7,16 @@ import { generateFeedback } from "@/lib/ai/feedback";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getInterviewById } from "@/lib/data/interviews";
 import { hasCandidateAnswers } from "@/lib/feedback-scoring";
-import { createRateLimiter } from "@/lib/rate-limit";
+import { createDistributedRateLimiter } from "@/lib/rate-limit-store";
 import type { ActionResult } from "@/lib/types";
 import { createFeedbackSchema } from "@/lib/validation";
 
-// 20 assessed attempts per user per hour (per server instance).
-const feedbackLimiter = createRateLimiter({ limit: 20, windowMs: 60 * 60 * 1000 });
+// 20 assessed attempts per user per hour (shared through Firestore).
+const feedbackLimiter = createDistributedRateLimiter({
+  name: "feedback-create",
+  limit: 20,
+  windowMs: 60 * 60 * 1000,
+});
 
 /**
  * Assesses a finished interview and stores the result as a new attempt. The
@@ -42,7 +46,7 @@ export async function createFeedbackAction(input: {
     const interview = await getInterviewById(interviewId);
     if (!interview) return { ok: false, error: "Interview not found." };
 
-    if (!feedbackLimiter.check(user.id).ok) {
+    if (!(await feedbackLimiter.check(user.id)).ok) {
       return {
         ok: false,
         error: "You have requested a lot of feedback recently. Try again later.",
