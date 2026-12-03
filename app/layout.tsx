@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 
 import { Providers } from "@/components/Providers";
@@ -32,12 +33,15 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Set by proxy.ts for every page request; used for the theme script.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     // next-themes sets the theme class before hydration.
     <html lang="en" className={monaSans.variable} suppressHydrationWarning>
       <body>
-        <Providers>
+        <Providers nonce={nonce}>
           {children}
           <Toaster richColors closeButton />
         </Providers>
